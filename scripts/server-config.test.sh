@@ -170,9 +170,9 @@ check "and neither edits nor deploys" bash -c '! grep -q X=1 "$0/ben/servers/myv
 check "pull brings the edit to the other checkout" ben server-pull myvps
 
 export OP_STUB_SIGNED_IN=0
-refuses "the check stops when not signed in" ana _server-config myvps
+refuses "the check stops when not signed in" ana _server-config myvps </dev/null
 said "and says how to sign in" "op signin"
-refuses "creating from a shared copy fails when not signed in" ana server-create other op://team
+refuses "creating from a shared copy fails when not signed in" ana server-create other op://team </dev/null
 check "and leaves no half-made folder" test ! -e "$work/ana/servers/other"
 check "and never asks to sign in without a terminal" test ! -e "$OP_STUB_SIGNIN_LOG"
 on_a_terminal() { script -qec "$1" /dev/null; }
