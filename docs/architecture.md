@@ -350,16 +350,20 @@ proxy-side site extras that don't fit the allowed labels, in
 missing means off; any value other than `true` aborts). When `true`, it
 fetches Cloudflare's IPv4 and IPv6 lists on the client, aborts if ufw is not
 active on the server or if the server has a global IPv6 address that Docker
-does not route through `DOCKER-USER` (see below), writes a `# BEGIN hubbify`
-… `# END hubbify` block into `/etc/ufw/after.rules` and
-`/etc/ufw/after6.rules` (replacing the previous one) and reloads ufw. When
-off, it removes that block, flushes the live `DOCKER-USER` chain (a ufw
-reload alone would leave the rules until reboot) and reloads ufw, doing
-nothing if there was no block, so opting out is clearing the flag and
-rerunning. It touches no other rule, so SSH stays as configured, and it
-refuses to edit a rules file whose hubbify block is unterminated or repeated.
-Running it again yields the same files; `upgrade` calls it so Cloudflare's
-ranges stay current.
+does not route through `DOCKER-USER` (see below), and has the server check
+the IPv4 and IPv6 blocks with `iptables-restore --test` and
+`ip6tables-restore --test`; if either is rejected it stops with no rules file
+changed and no reload. It then writes a `# BEGIN hubbify` … `# END hubbify`
+block into `/etc/ufw/after.rules` and `/etc/ufw/after6.rules` (replacing the
+previous one) and reloads ufw. When off, it removes that block, flushes the
+live `DOCKER-USER` chain (a ufw reload alone would leave the rules until
+reboot) and reloads ufw, doing nothing if there was no block, so opting out is
+clearing the flag and rerunning. It touches no other rule, so SSH stays as
+configured, and it refuses to edit a rules file whose hubbify block is
+unterminated or repeated. Running it again yields the same files; `upgrade`
+calls it so Cloudflare's ranges stay current. `scripts/firewall.sh` does the
+work from the client over `ssh`, and `scripts/firewall.test.sh` checks it
+against stand-ins for `curl` and the server.
 
 `ALLOW_INTERFACES` in `server.env` lists network interfaces, comma-separated,
 whose traffic may reach 80/443 beside Cloudflare's, for example `tailscale0`
