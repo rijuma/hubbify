@@ -44,7 +44,7 @@ lint:
     shellcheck -x scripts/*.sh
 
 # Open a shell on a server (or run a command, e.g. `just ssh myvps df -h`)
-ssh server *cmd="":
+ssh server *cmd="": (_server-name server)
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -n {{quote(cmd)}} ]; then
@@ -54,7 +54,7 @@ ssh server *cmd="":
     fi
 
 # Free disk on a server: prune docker leftovers, old packages and logs
-cleanup server:
+cleanup server: (_server-name server)
     #!/usr/bin/env bash
     set -euo pipefail
     echo "== Disk before =="
@@ -182,73 +182,73 @@ firewall server: (_server-config server)
     ssh {{server}} "sudo ufw reload"
 
 # Reject a server name that is not a plain folder name under servers/, or is the reserved local
-_server-name name:
-    @[[ {{quote(name)}} =~ ^[a-z0-9][a-z0-9-]*$ ]] \
-        || { printf 'Invalid server name %s: use lowercase letters, digits and hyphens, starting with a letter or digit\n' {{quote(name)}} >&2; exit 1; }
-    @[[ {{quote(name)}} != local ]] \
+_server-name server:
+    @[[ {{quote(server)}} =~ ^[a-z0-9][a-z0-9-]*$ ]] \
+        || { printf 'Invalid server name %s: use lowercase letters, digits and hyphens, starting with a letter or digit\n' {{quote(server)}} >&2; exit 1; }
+    @[[ {{quote(server)}} != local ]] \
         || { echo 'Server name local is reserved for the local proxy (servers/local/)' >&2; exit 1; }
 
 # Stop when a server folder with a `source` file differs from its shared copy
-_server-config name: (_server-name name)
-    @scripts/server-config.sh check {{name}}
+_server-config server: (_server-name server)
+    @scripts/server-config.sh check {{server}}
 
 # Create a server folder from the template, or from a shared copy: `just server-create myvps op://<vault>`
-server-create name source="": (_server-name name)
+server-create server source="": (_server-name server)
     #!/usr/bin/env bash
     set -euo pipefail
-    dir="{{justfile_directory()}}/servers/{{name}}"
-    [ ! -e "$dir" ] || { echo "servers/{{name}} already exists"; exit 1; }
+    dir="{{justfile_directory()}}/servers/{{server}}"
+    [ ! -e "$dir" ] || { echo "servers/{{server}} already exists"; exit 1; }
     if [ -z {{quote(source)}} ]; then
         cp -r "{{justfile_directory()}}/servers/_template" "$dir"
         chmod 600 "$dir/server.env"
-        echo "Created servers/{{name}} — fill in server.env"
+        echo "Created servers/{{server}} — fill in server.env"
         exit 0
     fi
     mkdir -p "$dir/caddy"
-    scripts/server-config.sh pull {{name}} {{quote(source)}} || { rm -rf "$dir"; exit 1; }
+    scripts/server-config.sh pull {{server}} {{quote(source)}} || { rm -rf "$dir"; exit 1; }
     echo {{quote(source)}} > "$dir/source"
 
 # Replace a server folder's files with its shared copy
-server-pull name: (_server-name name)
-    @scripts/server-config.sh pull {{name}}
+server-pull server: (_server-name server)
+    @scripts/server-config.sh pull {{server}}
 
 # Publish a server folder's files as its shared copy; give op://<vault> the first time
-server-push name source="": (_server-name name)
-    @scripts/server-config.sh push {{name}} {{quote(source)}}
+server-push server source="": (_server-name server)
+    @scripts/server-config.sh push {{server}} {{quote(source)}}
 
 # Edit a server's server.env in $EDITOR, publish it to its shared copy and apply it with remote-up
-server-edit name: (_server-name name)
+server-edit server: (_server-name server)
     #!/usr/bin/env bash
     set -euo pipefail
-    [ ! -f servers/{{name}}/source ] || source scripts/op-session.sh
-    scripts/server-config.sh check {{name}}
-    env_file=servers/{{name}}/server.env
-    [ -f "$env_file" ] || { echo "$env_file does not exist; create it with: just server-create {{name}}" >&2; exit 1; }
+    [ ! -f servers/{{server}}/source ] || source scripts/op-session.sh
+    scripts/server-config.sh check {{server}}
+    env_file=servers/{{server}}/server.env
+    [ -f "$env_file" ] || { echo "$env_file does not exist; create it with: just server-create {{server}}" >&2; exit 1; }
     before=$(mktemp)
     trap 'rm -f "$before"' EXIT
     cp "$env_file" "$before"
     ${VISUAL:-${EDITOR:-vi}} "$env_file"
     if cmp -s "$before" "$env_file"; then echo "No change to $env_file"; exit 0; fi
-    [ ! -f servers/{{name}}/source ] || scripts/server-config.sh push {{name}}
-    {{just_executable()}} remote-up {{name}}
+    [ ! -f servers/{{server}}/source ] || scripts/server-config.sh push {{server}}
+    {{just_executable()}} remote-up {{server}}
 
 # Remove a server folder, e.g. `just server-remove myvps`
 [confirm("This deletes the server's secrets and Caddyfile. Continue? (y/N)")]
-server-remove name: (_server-name name)
+server-remove server: (_server-name server)
     #!/usr/bin/env bash
     set -euo pipefail
-    rm -rf "{{justfile_directory()}}/servers/{{name}}"
+    rm -rf "{{justfile_directory()}}/servers/{{server}}"
 
 # Build and start the proxy on a server, e.g. `just remote-up myvps`
-remote-up context: (_server-config context)
-    version=$(docker --context {{context}} version --format '{{{{.Server.Version}}'); \
+remote-up server: (_server-config server)
+    version=$(docker --context {{server}} version --format '{{{{.Server.Version}}'); \
         [ "${version%%.*}" -ge 27 ] \
-        || { echo "hubbify needs Docker 27+ on the server; {{context}} runs Docker $version" >&2; exit 1; }
-    mkdir -p servers/{{context}}/caddy
-    docker --context {{context}} network inspect proxy >/dev/null 2>&1 \
-        || docker --context {{context}} network create --ipv6 proxy
-    docker --context {{context}} compose --env-file servers/{{context}}/server.env -f proxy/compose.yml -f proxy/compose.remote.yml up -d --build
+        || { echo "hubbify needs Docker 27+ on the server; {{server}} runs Docker $version" >&2; exit 1; }
+    mkdir -p servers/{{server}}/caddy
+    docker --context {{server}} network inspect proxy >/dev/null 2>&1 \
+        || docker --context {{server}} network create --ipv6 proxy
+    SERVER_NAME={{server}} docker --context {{server}} compose --env-file servers/{{server}}/server.env -f proxy/compose.yml -f proxy/compose.remote.yml up -d --build
 
 # Follow proxy logs on a server
-remote-logs context: (_server-config context)
-    docker --context {{context}} compose --env-file servers/{{context}}/server.env -f proxy/compose.yml -f proxy/compose.remote.yml logs -f caddy
+remote-logs server: (_server-name server)
+    docker --context {{server}} compose -p proxy logs -f caddy

@@ -6,7 +6,9 @@
 # deploys verify before touching the server (see docs/project-contract.md),
 # and the servers/<name>/caddy/ build context (in place of the local
 # servers/local/caddy/) whose optional Caddyfile is appended to the base
-# Caddyfiles (only that file reaches the image).
+# Caddyfiles (only that file reaches the image). SERVER_NAME, used by the
+# stamp and the build context, is the server's folder name, passed by
+# `just remote-up <name>`.
 services:
   caddy:
     build:
@@ -17,4 +19,4 @@ services:
       - ACME_EMAIL=${ACME_EMAIL:?set it in servers/<name>/server.env}
       - CADDY_DOCKER_CADDYFILE_PATH=/etc/caddy/Caddyfile.remote
     labels:
-      hubbify.server: ${SERVER_NAME:?set it in servers/<name>/server.env}
+      hubbify.server: ${SERVER_NAME:?run it through just remote-up <name>, which passes the folder name}

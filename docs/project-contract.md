@@ -70,8 +70,8 @@ this contract out of the box.
    targets live in `envs/<env>/` folders: a `server.conf` declaring
    `DOCKER_CONTEXT` (the docker SSH context) and `SERVER_NAME` marks the env
    as remote; a folder without one is local. Hubbify stamps every server's
-   proxy with a `hubbify.server: <name>` label (from `SERVER_NAME` in
-   `servers/<name>/server.env`), and project deploys must abort unless the
+   proxy with a `hubbify.server: <name>` label (from the server's
+   `servers/<name>/` folder name), and project deploys must abort unless the
    context's stamp matches the env's `SERVER_NAME`. This makes
    deploying-to-the-wrong-server fail closed: unknown env names error out,
    the context is repo-declared data rather than a CLI argument, and a

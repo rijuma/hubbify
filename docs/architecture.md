@@ -172,8 +172,8 @@ reserved for the local proxy; the recipes that turn it into a path under
 ```
 servers/<name>/
   server.env            server secrets and settings: CLOUDFLARE_API_TOKEN,
-                        ACME_EMAIL, SERVER_NAME, CLOUDFLARE_ONLY,
-                        ALLOW_INTERFACES (gitignored)
+                        ACME_EMAIL, CLOUDFLARE_ONLY, ALLOW_INTERFACES
+                        (gitignored)
   caddy/Caddyfile       optional per-server Caddyfile (gitignored)
   source                optional: where the shared copy of the two files above
                         lives, as op://<vault> (gitignored)
@@ -185,10 +185,10 @@ uploads a whole build-context folder to the server's daemon, so pointing it at
 build cache. `CLOUDFLARE_API_TOKEN` in `server.env` is that server's own
 token, limited to the zones it hosts (see TLS). `remote-up` creates the
 folder if it is missing, and `up` does the same for `servers/local/caddy/`,
-so `local` is a reserved name and the server recipes reject it. `SERVER_NAME` in
-`server.env` must equal the `servers/<name>/` folder name: `remote-up` picks
-the env file by the context (folder) name, while the build context path comes
-from `SERVER_NAME`.
+so `local` is a reserved name and the server recipes reject it. The proxy's
+`hubbify.server` stamp and its build context both come from the folder name
+`remote-up` is given, which it passes to compose as `SERVER_NAME`; a
+`SERVER_NAME` line in `server.env` is ignored.
 
 Server folders are created with `just server-create <name>`, which copies
 `servers/_template/` (the only tracked entry under `servers/`; everything else
@@ -211,14 +211,13 @@ titled `<name> server.env` and `<name> Caddyfile`.
 | Publish a local change                  | `just server-push <name>`                |
 | Take the shared copy, overwriting local | `just server-pull <name>`                |
 
-- **The vault is the source of truth.** `remote-up`, `remote-logs`, `firewall`
-  and `upgrade` compare the local files with the shared copy first and stop
-  when they differ, naming the files and the two commands above. A stale
-  folder and an unpublished local edit look the same to that check, so it
-  never picks a side on its own. Only a title missing from the vault's
-  document list counts as "no shared copy": a failed listing or download, or
-  a title held by two documents, stops the recipe before any file or document
-  changes.
+- **The vault is the source of truth.** `remote-up`, `firewall` and `upgrade`
+  compare the local files with the shared copy first and stop when they
+  differ, naming the files and the two commands above. A stale folder and an
+  unpublished local edit look the same to that check, so it never picks a
+  side on its own. Only a title missing from the vault's document list counts
+  as "no shared copy": a failed listing or download, or a title held by two
+  documents, stops the recipe before any file or document changes.
 - **Editing.** `just server-edit <name>` opens `server.env` in `$VISUAL` or
   `$EDITOR` and, if it changed, pushes it and runs `remote-up`, so the vault
   and the running proxy never disagree. Like the other recipes it stops first
@@ -327,7 +326,7 @@ sequenceDiagram
     Note over H,D: once per server, and on every upgrade
     H->>D: just remote-up name (Docker 27+ check, proxy network with IPv6)
     H->>D: compose up --build, server.env as container env
-    D->>C: start proxy stamped hubbify.server=SERVER_NAME
+    D->>C: start proxy stamped hubbify.server=name
 
     Note over P,D: every project deploy
     P->>P: write envs/env/.env from the ENV_FILE secret

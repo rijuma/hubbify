@@ -57,11 +57,12 @@ case "$kind $action" in
 esac
 SH
 chmod +x "$work/bin/op"
-# Stands for the server's Docker daemon: logs each call, answers the version check.
+# Stands for the server's Docker daemon: logs each call with the SERVER_NAME it was
+# started with, answers the version check.
 export DOCKER_STUB_LOG="$work/docker.log"
 cat >"$work/bin/docker" <<'SH'
 #!/usr/bin/env bash
-echo "$*" >>"$DOCKER_STUB_LOG"
+echo "SERVER_NAME=${SERVER_NAME-} $*" >>"$DOCKER_STUB_LOG"
 [[ " $* " != *" version "* ]] || echo 27.0.0
 SH
 # Stands for a person editing server.env: appends what EDIT_LINE holds, if anything.
@@ -69,7 +70,13 @@ cat >"$work/bin/edit-stub" <<'SH'
 #!/usr/bin/env bash
 [ -z "${EDIT_LINE:-}" ] || echo "$EDIT_LINE" >>"$1"
 SH
-chmod +x "$work/bin/docker" "$work/bin/edit-stub"
+# Stands for ssh to a server: logs each call and succeeds.
+export SSH_STUB_LOG="$work/ssh.log"
+cat >"$work/bin/ssh" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$SSH_STUB_LOG"
+SH
+chmod +x "$work/bin/docker" "$work/bin/edit-stub" "$work/bin/ssh"
 export PATH="$work/bin:$PATH" EDITOR=edit-stub
 unset VISUAL
 
@@ -111,8 +118,13 @@ vault="$OP_STUB_VAULTS/team"
 
 ana server-create myvps >/dev/null
 check "a new server.env is readable only by its owner" test "$(stat -c %a "$work/ana/servers/myvps/server.env")" = 600
-echo "SERVER_NAME=myvps" >"$work/ana/servers/myvps/server.env"
+echo "ACME_EMAIL=ops@example.com" >"$work/ana/servers/myvps/server.env"
 check "a server without a source file needs no shared copy" ana _server-config myvps
+refuses "ssh refuses the reserved name local" ana ssh local
+said "and says it is reserved" "reserved"
+refuses "cleanup refuses the reserved name local" ana cleanup local
+said "and says it is reserved" "reserved"
+check "and neither reaches ssh" test ! -e "$SSH_STUB_LOG"
 refuses "push needs a source the first time" ana server-push myvps
 
 refuses "a source that is not op://<vault> is rejected" ana server-push myvps https://example.com
@@ -146,9 +158,11 @@ check "pull then removes it from the other checkout" bash -c 'cd "$0/ben" && jus
 check "edit without a change succeeds" ana server-edit myvps
 said "and says nothing changed" "No change"
 check "and deploys nothing" test ! -e "$DOCKER_STUB_LOG"
-check "edit with a change publishes it" env EDIT_LINE=ACME_EMAIL=ops@example.com bash -c 'cd "$0/ana" && just server-edit myvps' "$work"
+check "edit with a change publishes it" env EDIT_LINE=SERVER_NAME=stale bash -c 'cd "$0/ana" && just server-edit myvps' "$work"
 check "the vault holds the edited file" cmp "$work/ana/servers/myvps/server.env" "$vault/myvps server.env"
 check "and the proxy is redeployed with it" grep -q "compose --env-file servers/myvps/server.env" "$DOCKER_STUB_LOG"
+check "stamped with the folder name, not server.env's SERVER_NAME" \
+  grep -q "^SERVER_NAME=myvps .*compose --env-file servers/myvps/server.env" "$DOCKER_STUB_LOG"
 rm "$DOCKER_STUB_LOG"
 refuses "edit stops when the local copy is stale" env EDIT_LINE=X=1 bash -c 'cd "$0/ben" && just server-edit myvps' "$work"
 said "and names both ways out" "just server-pull myvps" "just server-push myvps"
