@@ -35,6 +35,14 @@ trust:
     fi
     rm -rf "$tmp"
 
+# Run every script test (scripts/*.test.sh), stopping at the first failure
+test:
+    for test in scripts/*.test.sh; do bash "$test"; done
+
+# Lint the shell scripts with shellcheck
+lint:
+    shellcheck -x scripts/*.sh
+
 # Open a shell on a server (or run a command, e.g. `just ssh myvps df -h`)
 ssh server *cmd="":
     #!/usr/bin/env bash

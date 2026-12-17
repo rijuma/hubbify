@@ -8,7 +8,8 @@ marked "(planned)" that are not built yet.
 ## Commands
 
 Everything goes through `just` (run `just --list`). Local: `up`, `down`,
-`logs`. Remote recipes take a docker SSH context name, e.g.
+`logs`; `test` runs every `scripts/*.test.sh` and `lint` runs shellcheck on
+`scripts/*.sh`. Remote recipes take a docker SSH context name, e.g.
 `just remote-up myvps`. Server operations are always just recipes run from
 the client, wrapping `docker --context` or one-off `ssh` commands — never
 scripts installed on the server, never a server-side agent. Servers hold no

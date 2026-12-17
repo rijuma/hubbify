@@ -25,6 +25,12 @@ jobs:
           docker compose -f proxy/compose.yml config -q
           docker compose -f proxy/compose.yml -f proxy/compose.remote.yml config -q
 
+      - name: Lint shell scripts
+        run: just lint
+
+      - name: Script tests
+        run: just test
+
       - name: Start proxy and a labeled test container
         run: |
           just up
@@ -32,6 +38,14 @@ jobs:
             --label caddy=whoami.localhost \
             --label 'caddy.reverse_proxy={{upstreams 80}}' \
             traefik/whoami
+
+      # The cloudflare DNS module rejects a short dummy token; 40 characters pass.
+      - name: Remote Caddyfile is valid in the built image
+        run: |
+          docker compose -f proxy/compose.yml run --rm --no-deps \
+            -e ACME_EMAIL=dummy@example.com \
+            -e CLOUDFLARE_API_TOKEN=0123456789012345678901234567890123456789 \
+            caddy caddy validate --config /etc/caddy/Caddyfile.remote --adapter caddyfile
 
       - name: Smoke test — whoami reachable over HTTPS via the proxy
         run: |
