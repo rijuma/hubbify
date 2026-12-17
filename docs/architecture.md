@@ -221,11 +221,15 @@ titled `<name> server.env` and `<name> Caddyfile`.
   when the local folder differs from the shared copy. For the Caddyfile,
   change the local file, `just server-push <name>`, then run the recipe.
   Deleting the local Caddyfile and pushing removes its document.
-- **Sign-in.** These recipes need the 1Password CLI (`op`) signed in
-  (`eval $(op signin)`); they stop with that hint otherwise. A session lasts
-  until its terminal closes or sits idle for about 30 minutes. A server folder
-  without a `source` file never calls `op`. To sign in only when the session
-  has expired, add this to `~/.bashrc` and run `hub <recipe>` in place of
+- **Sign-in.** These recipes need the 1Password CLI (`op`) signed in. Run
+  from a terminal without a session, a recipe asks for the sign-in itself and
+  carries on; `server-edit` asks once for its check, push and deploy. Without
+  a terminal (CI, a pipe) it stops with the hint `eval $(op signin)`. A server
+  folder without a `source` file never calls `op`. A recipe cannot hand its
+  session to the shell that started it, so the next recipe asks again. To be
+  asked once per terminal (a session lasts until the terminal closes or sits
+  idle for about 30 minutes), sign in from the shell with `eval $(op signin)`,
+  or add this to `~/.bashrc` and run `hub <recipe>` in place of
   `just <recipe>`:
 
   ```bash

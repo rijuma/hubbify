@@ -40,6 +40,8 @@ title() { echo "$name ${1##*/}"; }
 # after it, a failed download means the document does not exist.
 fetch_shared() {
   local file
+  # shellcheck source=scripts/op-session.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/op-session.sh"
   op vault get "$vault" >/dev/null 2>&1 ||
     fail "Cannot read the 1Password vault '$vault'. Sign in first: eval \$(op signin)"
   for file in "${FILES[@]}"; do

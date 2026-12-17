@@ -14,12 +14,18 @@ for checkout in ana ben; do
   cp -r "$repo_root/justfile" "$repo_root/scripts" "$work/$checkout/"
   cp -r "$repo_root/servers/_template" "$work/$checkout/servers/"
 done
-export OP_STUB_VAULTS="$work/vaults"
+export OP_STUB_VAULTS="$work/vaults" OP_STUB_SIGNIN_LOG="$work/signin.log"
 mkdir -p "$OP_STUB_VAULTS/team" "$work/bin"
 cat >"$work/bin/op" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
+if [ "$1" = signin ]; then
+  echo signin >>"$OP_STUB_SIGNIN_LOG"
+  echo "export OP_STUB_SIGNED_IN=1"
+  exit 0
+fi
 [ "${OP_STUB_SIGNED_IN:-1}" = 1 ] || { echo "[ERROR] You are not currently signed in." >&2; exit 1; }
+[ "$1" != whoami ] || exit 0
 kind=$1 action=$2; shift 2
 positional=()
 while [ $# -gt 0 ]; do
@@ -143,7 +149,17 @@ refuses "the check stops when not signed in" ana _server-config myvps
 said "and says how to sign in" "op signin"
 refuses "creating from a shared copy fails when not signed in" ana server-create other op://team
 check "and leaves no half-made folder" test ! -e "$work/ana/servers/other"
+check "and never asks to sign in without a terminal" test ! -e "$OP_STUB_SIGNIN_LOG"
+on_a_terminal() { script -qec "$1" /dev/null; }
+echo "ACME_EMAIL=ana@example.com" >>"$work/ana/servers/myvps/server.env"
+check "on a terminal a recipe signs in by itself" on_a_terminal "cd '$work/ana' && just server-push myvps"
+check "and publishes" cmp "$work/ana/servers/myvps/server.env" "$vault/myvps server.env"
+rm "$OP_STUB_SIGNIN_LOG"
+check "edit signs in on a terminal" on_a_terminal "cd '$work/ana' && EDIT_LINE=X=2 just server-edit myvps"
+check "and only once for its check, push and deploy" test "$(wc -l <"$OP_STUB_SIGNIN_LOG")" = 1
+rm "$DOCKER_STUB_LOG"
 export OP_STUB_SIGNED_IN=1
+check "pull keeps the other checkout current" ben server-pull myvps
 
 refuses "creating from a vault with no copy of that server fails" ana server-create nothere op://team
 check "and leaves no half-made folder either" test ! -e "$work/ana/servers/nothere"

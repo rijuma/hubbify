@@ -208,9 +208,11 @@ server-push name source="": (_server-name name)
     @scripts/server-config.sh push {{name}} {{quote(source)}}
 
 # Edit a server's server.env in $EDITOR, publish it to its shared copy and apply it with remote-up
-server-edit name: (_server-config name)
+server-edit name: (_server-name name)
     #!/usr/bin/env bash
     set -euo pipefail
+    [ ! -f servers/{{name}}/source ] || source scripts/op-session.sh
+    scripts/server-config.sh check {{name}}
     env_file=servers/{{name}}/server.env
     [ -f "$env_file" ] || { echo "$env_file does not exist; create it with: just server-create {{name}}" >&2; exit 1; }
     before=$(mktemp)
