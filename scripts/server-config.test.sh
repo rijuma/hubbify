@@ -138,7 +138,7 @@ check "the check passes when local and shared match" ana _server-config myvps
 check "a second checkout is created from the shared copy" ben server-create myvps op://team
 check "it receives server.env" cmp "$work/ana/servers/myvps/server.env" "$work/ben/servers/myvps/server.env"
 
-echo "CLOUDFLARE_ONLY=true" >>"$work/ben/servers/myvps/server.env"
+echo "ACME_EMAIL=ben@example.com" >>"$work/ben/servers/myvps/server.env"
 refuses "the check stops on an unpublished local change" ben _server-config myvps
 said "and names the file and both ways out" \
   "servers/myvps/server.env" "just server-pull myvps" "just server-push myvps"
@@ -182,6 +182,13 @@ check "and publishes" cmp "$work/ana/servers/myvps/server.env" "$vault/myvps ser
 rm "$OP_STUB_SIGNIN_LOG"
 check "edit signs in on a terminal" on_a_terminal "cd '$work/ana' && EDIT_LINE=X=2 just server-edit myvps"
 check "and only once for its check, push and deploy" test "$(wc -l <"$OP_STUB_SIGNIN_LOG")" = 1
+rm "$DOCKER_STUB_LOG" "$OP_STUB_SIGNIN_LOG"
+refuses "upgrade stops without a terminal" ana upgrade myvps </dev/null
+said "and says how to sign in" "op signin"
+check "before any ssh call" test ! -e "$SSH_STUB_LOG"
+check "upgrade signs in on a terminal" on_a_terminal "cd '$work/ana' && just upgrade myvps"
+check "and only once for its check, deploy and firewall" test "$(wc -l <"$OP_STUB_SIGNIN_LOG")" = 1
+check "and the proxy is redeployed" grep -q "compose --env-file servers/myvps/server.env" "$DOCKER_STUB_LOG"
 rm "$DOCKER_STUB_LOG"
 export OP_STUB_SIGNED_IN=1
 check "pull keeps the other checkout current" ben server-pull myvps

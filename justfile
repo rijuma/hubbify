@@ -65,9 +65,11 @@ cleanup server: (_server-name server)
     ssh {{server}} "df -h /"
 
 # Update a server: install OS updates, then rebuild + redeploy the proxy and refresh its firewall
-upgrade server: (_server-config server)
+upgrade server: (_server-name server)
     #!/usr/bin/env bash
     set -euo pipefail
+    [ ! -f servers/{{server}}/source ] || source scripts/op-session.sh
+    scripts/server-config.sh check {{server}}
     ssh {{server}} "sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get -yq upgrade"
     just remote-up {{server}}
     if ssh {{server}} "test -f /var/run/reboot-required"; then

@@ -227,7 +227,8 @@ titled `<name> server.env` and `<name> Caddyfile`.
 - **Sign-in.** These recipes need the 1Password CLI (`op`) signed in, and
   `jq` beside it to read the vault's document list. Run from a terminal
   without a session, a recipe asks for the sign-in itself and carries on;
-  `server-edit` asks once for its check, push and deploy. Without a terminal
+  `server-edit` asks once for its check, push and deploy, and `upgrade` once
+  for its check, deploy and firewall. Without a terminal
   (CI, a pipe) it stops with the hint `eval $(op signin)`. A server folder
   without a `source` file never calls `op`. A recipe cannot hand its session
   to the shell that started it, so the next recipe asks again. To be asked
