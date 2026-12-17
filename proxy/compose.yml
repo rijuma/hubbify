@@ -1,3 +1,10 @@
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '3'
+
 services:
   caddy:
     build:
@@ -29,6 +36,7 @@ services:
     volumes:
       - data:/data
       - config:/config
+    <<: *logging
 
   # Read-only Docker API for caddy-docker-proxy: GET only, on the sections
   # it reads (events, ping and version are on by the image's default).
@@ -44,6 +52,7 @@ services:
       - docker-api
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    <<: *logging
 
 networks:
   proxy:

@@ -172,7 +172,8 @@ reserved for the local proxy; the recipes that turn it into a path under
 ```
 servers/<name>/
   server.env            server secrets and settings: CLOUDFLARE_API_TOKEN,
-                        ACME_EMAIL, SERVER_NAME, CLOUDFLARE_ONLY (gitignored)
+                        ACME_EMAIL, SERVER_NAME, CLOUDFLARE_ONLY,
+                        ALLOW_INTERFACES (gitignored)
   caddy/Caddyfile       optional per-server Caddyfile (gitignored)
   source                optional: where the shared copy of the two files above
                         lives, as op://<vault> (gitignored)
@@ -372,7 +373,8 @@ Docker's `DOCKER-USER` chain, fed from ufw's `after.rules` and `after6.rules`,
 which ufw loads at boot. The block declares `DOCKER-USER` itself, because ufw
 starts before Docker creates the chain, and so each ufw reload resets the
 chain instead of appending duplicates. It returns established/related traffic
-first, then traffic from Cloudflare's ranges to 80 and 443, and drops every
+first, then traffic arriving on an `ALLOW_INTERFACES` interface, then traffic
+from Cloudflare's ranges to 80 and 443, and drops every
 other DNATed (published-port) connection, so the containers' own outbound
 traffic keeps working. The drop is not limited to the proxy's ports: Docker
 forwards any published port past ufw, so a container started with a stray
@@ -383,7 +385,9 @@ forwards any published port past ufw, so a container started with a stray
 flowchart TD
     pkt["forwarded packet<br/>in DOCKER-USER"] --> est{"established<br/>or related?"}
     est -->|"yes"| ret["RETURN: Docker's rules continue"]
-    est -->|"no"| cfr{"source in Cloudflare ranges<br/>and original port 80/443?"}
+    est -->|"no"| iface{"arrived on an interface<br/>in ALLOW_INTERFACES?"}
+    iface -->|"yes"| ret
+    iface -->|"no"| cfr{"source in Cloudflare ranges<br/>and original port 80/443?"}
     cfr -->|"yes"| ret
     cfr -->|"no"| dnat{"DNATed to a<br/>published port?"}
     dnat -->|"yes"| drop["DROP"]

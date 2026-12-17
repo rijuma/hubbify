@@ -200,6 +200,7 @@ server-create name source="": (_server-name name)
     [ ! -e "$dir" ] || { echo "servers/{{name}} already exists"; exit 1; }
     if [ -z {{quote(source)}} ]; then
         cp -r "{{justfile_directory()}}/servers/_template" "$dir"
+        chmod 600 "$dir/server.env"
         echo "Created servers/{{name}} — fill in server.env"
         exit 0
     fi

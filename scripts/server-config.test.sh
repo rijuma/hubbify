@@ -100,6 +100,7 @@ said() {
 vault="$OP_STUB_VAULTS/team"
 
 ana server-create myvps >/dev/null
+check "a new server.env is readable only by its owner" test "$(stat -c %a "$work/ana/servers/myvps/server.env")" = 600
 echo "SERVER_NAME=myvps" >"$work/ana/servers/myvps/server.env"
 check "a server without a source file needs no shared copy" ana _server-config myvps
 refuses "push needs a source the first time" ana server-push myvps

@@ -47,7 +47,7 @@ disposability, CI parity) are in `docs/architecture.md` → Deploys.
   no config generators — that's what killed v1.
 - This is a pre-release greenfield project: no backward-compat or migration
   shims; design for the end state.
-- After editing any `.md` file, run `npx prettier --write` on it.
+- After editing any `.md` file, run `pnpm exec prettier --write` on it.
 - Notable changes get a changeset (`pnpm changeset`). Releases are cut by the
   Release workflow: it opens a version PR that consumes pending changesets;
   merging it updates `CHANGELOG.md` and tags `v<version>`.
