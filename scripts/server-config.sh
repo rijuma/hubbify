@@ -36,18 +36,25 @@ trap 'rm -rf "$shared"' EXIT
 
 title() { echo "$name ${1##*/}"; }
 
-# A missing document is not an error (the Caddyfile is optional), so access is checked first:
-# after it, a failed download means the document does not exist.
+# A missing document is not an error (the Caddyfile is optional), so the vault's titles are
+# listed first: only a title absent from that listing means there is no shared copy. A failed
+# listing or download, or a title found twice, stops the script before anything is changed.
 fetch_shared() {
-  local file
+  local file titles count
   # shellcheck source=scripts/op-session.sh
   source "$(dirname "${BASH_SOURCE[0]}")/op-session.sh"
   op vault get "$vault" >/dev/null 2>&1 ||
     fail "Cannot read the 1Password vault '$vault'. Sign in first: eval \$(op signin)"
+  titles=$(op document list --vault "$vault" --format json) ||
+    fail "Cannot list the documents in the 1Password vault '$vault'"
   for file in "${FILES[@]}"; do
+    count=$(jq -n --arg title "$(title "$file")" '[inputs[] | select(.title == $title)] | length' <<<"$titles")
+    [ "$count" -le 1 ] ||
+      fail "The vault '$vault' holds $count documents titled '$(title "$file")'. Delete all but one in 1Password"
+    [ "$count" = 1 ] || continue
     mkdir -p "$(dirname "$shared/$file")"
-    op document get "$(title "$file")" --vault "$vault" --out-file "$shared/$file" --force \
-      >/dev/null 2>&1 || rm -f "$shared/$file"
+    op document get "$(title "$file")" --vault "$vault" --out-file "$shared/$file" --force >/dev/null ||
+      fail "Cannot download '$(title "$file")' from the 1Password vault '$vault'"
   done
 }
 
@@ -87,7 +94,7 @@ pull() {
 
 push() {
   local file
-  [ -f "$dir/server.env" ] || fail "servers/$name/server.env does not exist"
+  [ -s "$dir/server.env" ] || fail "servers/$name/server.env is missing or empty"
   [ -z "$new_source" ] || echo "$new_source" >"$dir/source"
   for file in "${FILES[@]}"; do
     same "$file" && continue

@@ -14,8 +14,10 @@ for checkout in ana ben; do
   cp -r "$repo_root/justfile" "$repo_root/scripts" "$work/$checkout/"
   cp -r "$repo_root/servers/_template" "$work/$checkout/servers/"
 done
-export OP_STUB_VAULTS="$work/vaults" OP_STUB_SIGNIN_LOG="$work/signin.log"
+export OP_STUB_VAULTS="$work/vaults" OP_STUB_SIGNIN_LOG="$work/signin.log" OP_STUB_LOG="$work/op.log"
 mkdir -p "$OP_STUB_VAULTS/team" "$work/bin"
+# Switches: OP_STUB_FAIL_LIST=1 fails the listing, OP_STUB_FAIL_GET=<title> fails that download,
+# OP_STUB_DUPLICATE=<title> lists that title once more.
 cat >"$work/bin/op" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -26,6 +28,7 @@ if [ "$1" = signin ]; then
 fi
 [ "${OP_STUB_SIGNED_IN:-1}" = 1 ] || { echo "[ERROR] You are not currently signed in." >&2; exit 1; }
 [ "$1" != whoami ] || exit 0
+echo "$*" >>"$OP_STUB_LOG"
 kind=$1 action=$2; shift 2
 positional=()
 while [ $# -gt 0 ]; do
@@ -33,13 +36,20 @@ while [ $# -gt 0 ]; do
     --vault) vault=$2; shift 2 ;;
     --title) title=$2; shift 2 ;;
     --out-file) out=$2; shift 2 ;;
+    --format) shift 2 ;;
     --force) shift ;;
     *) positional+=("$1"); shift ;;
   esac
 done
 case "$kind $action" in
   "vault get") [ -d "$OP_STUB_VAULTS/${positional[0]}" ] ;;
-  "document get") cp "$OP_STUB_VAULTS/$vault/${positional[0]}" "$out" ;;
+  "document list")
+    [ "${OP_STUB_FAIL_LIST:-0}" = 0 ] || { echo "[ERROR] Too many requests" >&2; exit 1; }
+    { ls "$OP_STUB_VAULTS/$vault"; [ -z "${OP_STUB_DUPLICATE:-}" ] || echo "$OP_STUB_DUPLICATE"; } |
+      jq -R '{title: .}' | jq -s . ;;
+  "document get")
+    [ "${positional[0]}" != "${OP_STUB_FAIL_GET:-}" ] || { echo "[ERROR] Connection reset" >&2; exit 1; }
+    cp "$OP_STUB_VAULTS/$vault/${positional[0]}" "$out" ;;
   "document create") [ ! -e "$OP_STUB_VAULTS/$vault/$title" ] && cp "${positional[0]}" "$OP_STUB_VAULTS/$vault/$title" ;;
   "document edit") [ -e "$OP_STUB_VAULTS/$vault/${positional[0]}" ] && cp "${positional[1]}" "$OP_STUB_VAULTS/$vault/${positional[0]}" ;;
   "document delete") rm "$OP_STUB_VAULTS/$vault/${positional[0]}" ;;
@@ -164,5 +174,34 @@ check "pull keeps the other checkout current" ben server-pull myvps
 
 refuses "creating from a vault with no copy of that server fails" ana server-create nothere op://team
 check "and leaves no half-made folder either" test ! -e "$work/ana/servers/nothere"
+
+echo "example.com { respond ok }" >"$work/ana/servers/myvps/caddy/Caddyfile"
+check "a Caddyfile is published again" ana server-push myvps
+check "and pulled into the other checkout" ben server-pull myvps
+cp -r "$vault" "$work/vault-before"
+export OP_STUB_FAIL_GET="myvps Caddyfile"
+refuses "pull fails when a listed document cannot be downloaded" ben server-pull myvps
+said "and names the document" "myvps Caddyfile"
+check "and keeps the local Caddyfile" test -s "$work/ben/servers/myvps/caddy/Caddyfile"
+echo "example.org { respond ok }" >"$work/ana/servers/myvps/caddy/Caddyfile"
+rm -f "$OP_STUB_LOG"
+refuses "push fails when a listed document cannot be downloaded" ana server-push myvps
+check "and creates or changes no document" bash -c '! grep -qE "^document (create|edit|delete)" "$0" && diff -r "$1" "$2"' \
+  "$OP_STUB_LOG" "$work/vault-before" "$vault"
+unset OP_STUB_FAIL_GET
+check "the Caddyfile change is published once the download works" ana server-push myvps
+check "and pulled" ben server-pull myvps
+
+refuses "a failing listing stops the check" env OP_STUB_FAIL_LIST=1 bash -c 'cd "$0/ana" && just _server-config myvps' "$work"
+said "and says the listing failed" "Cannot list the documents"
+refuses "a duplicate document title is refused" env OP_STUB_DUPLICATE="myvps server.env" bash -c 'cd "$0/ana" && just _server-config myvps' "$work"
+said "and names the duplicate title and the vault" "'myvps server.env'" "vault 'team'"
+
+cp "$vault/myvps server.env" "$work/env-before"
+: >"$work/ana/servers/myvps/server.env"
+refuses "pushing an empty server.env is refused" ana server-push myvps
+said "and says it is empty" "empty"
+check "and the vault document survives" cmp "$work/env-before" "$vault/myvps server.env"
+cp "$work/env-before" "$work/ana/servers/myvps/server.env"
 
 echo "All checks passed."
