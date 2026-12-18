@@ -139,7 +139,9 @@ flowchart TD
     known -->|"no"| abort1["abort: unknown env"]
     known -->|"yes"| conf{"has server.conf?"}
     conf -->|"no"| abort2["abort: local env, use just up"]
-    conf -->|"yes"| prot{"PROTECTED=true<br/>outside CI?"}
+    conf -->|"yes"| envfile{"envs/env/.env<br/>present and not empty?"}
+    envfile -->|"no"| abort6["abort: write the env's values first"]
+    envfile -->|"yes"| prot{"PROTECTED=true<br/>outside CI?"}
     prot -->|"yes"| typed{"env name typed?"}
     typed -->|"no"| abort3["abort"]
     typed -->|"yes"| merge
@@ -148,8 +150,10 @@ flowchart TD
     domain -->|"yes"| abort4["abort: overlay must set the real domain"]
     domain -->|"no"| stamp{"proxy on DOCKER_CONTEXT stamped<br/>hubbify.server=SERVER_NAME?"}
     stamp -->|"no"| abort5["abort: wrong server"]
-    stamp -->|"yes"| up["compose up -d --build<br/>over the SSH context"]
-    up --> caddy["proxy reads the labels,<br/>routes the domain, issues the certificate"]
+    stamp -->|"yes"| up["compose up -d --build --wait<br/>over the SSH context"]
+    up --> healthy{"services running<br/>and healthy?"}
+    healthy -->|"no"| fail["deploy fails"]
+    healthy -->|"yes"| caddy["proxy reads the labels,<br/>routes the domain, issues the certificate"]
 ```
 
 ## Visitor IP
