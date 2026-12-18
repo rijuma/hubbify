@@ -1,5 +1,79 @@
 # hubbify
 
+## 0.2.0
+
+### Minor Changes
+
+- [`722a9cb`](https://github.com/rijuma/hubbify/commit/722a9cbc7d694ffb8d7a5b0a6525dbb774fe1a12) by [@rijuma](https://github.com/rijuma) - `ALLOW_INTERFACES` in `server.env` lists network interfaces whose traffic may
+  reach 80/443 on a `CLOUDFLARE_ONLY` server, for example `tailscale0`. A server
+  can then stay closed to the public while serving DNS-only sites inside a
+  tailnet.
+
+- [`11a2efc`](https://github.com/rijuma/hubbify/commit/11a2efc20a13a0459757bdf9a2ac506ac6581115) by [@rijuma](https://github.com/rijuma) - On a `CLOUDFLARE_ONLY` server, `just firewall` now drops every published port
+  that is not explicitly allowed, not only 80 and 443 from outside Cloudflare.
+  Docker forwards published ports past ufw, so a container started with `-p` on
+  such a server was reachable from the internet. Run `just firewall <name>` to
+  apply it to an existing server.
+
+- [`4a1e191`](https://github.com/rijuma/hubbify/commit/4a1e191e4fcd18c13ecc7ee41389e5c3ec8343af) by [@rijuma](https://github.com/rijuma) - `just server-edit <name>` opens a server's `server.env` in `$VISUAL` or
+  `$EDITOR` and, when it changed, publishes it to the server's 1Password vault
+  (if it has a `source`) and runs `remote-up`, so a rotated token reaches the
+  proxy in one step. It stops before opening the editor when the local folder
+  differs from the shared copy.
+
+- [`59dd347`](https://github.com/rijuma/hubbify/commit/59dd3474f9baf32ffc80403e38dfcffcf5c0353a) by [@rijuma](https://github.com/rijuma) - `just remote-up <name>` now stamps the proxy `hubbify.server=<name>` and builds
+  it with `servers/<name>/caddy/` from the folder name it is given, so a wrong
+  `SERVER_NAME` in `server.env` can no longer mislabel a server or ship another
+  server's Caddyfile. `server.env` no longer has a `SERVER_NAME` key; a leftover
+  line is ignored. `just remote-logs` needs neither `server.env` nor the shared
+  copy check, and `just ssh` and `just cleanup` reject an invalid server name.
+
+- [`bbf25f6`](https://github.com/rijuma/hubbify/commit/bbf25f699f1d132dd1a8379e84ac3d9d0aa39134) by [@rijuma](https://github.com/rijuma) - A server folder can keep a shared copy of its `server.env` and Caddyfile in a
+  1Password vault, named in a `source` file as `op://<vault>`. `just server-push`
+  publishes the local files, `just server-pull` takes the shared ones, and
+  `just server-create <name> op://<vault>` sets a server up from them. `remote-up`,
+  `firewall` and `upgrade` stop when the local files differ from the shared copy.
+  Servers without a `source` file are unchanged.
+
+### Patch Changes
+
+- [`8ac5a95`](https://github.com/rijuma/hubbify/commit/8ac5a951aa71147aac91fd97b6895c95b663618b) by [@rijuma](https://github.com/rijuma) - `just firewall` writes both rules files and reloads ufw in one SSH call, so a
+  dropped connection cannot leave IPv4 and IPv6 rules out of step. It stops with
+  a clear reason when the server's sudo would ask for a password, and the
+  Cloudflare fetch gives up after 30 seconds instead of hanging.
+
+- [`ae3de27`](https://github.com/rijuma/hubbify/commit/ae3de273da1cbdedfe8dfbf6ac77e66d6f0a2721) by [@rijuma](https://github.com/rijuma) - `just firewall` has the server check both rule blocks with
+  `iptables-restore --test` and `ip6tables-restore --test` before writing them;
+  a rejected block leaves the rules files untouched and ufw not reloaded.
+
+- [`73e52bf`](https://github.com/rijuma/hubbify/commit/73e52bf3fa9899db44d4fededb1f36602c7919c3) by [@rijuma](https://github.com/rijuma) - Both proxy containers now cap their logs at three 10 MB json-file logs, so a
+  busy server no longer fills its disk with them. Run `just remote-up <name>` to
+  apply it to a server. `just server-create` now makes a new `server.env`
+  readable only by its owner, as `just server-pull` already did.
+
+- [`03fde6d`](https://github.com/rijuma/hubbify/commit/03fde6dac5195468af67c25fb3454587beba216b) by [@rijuma](https://github.com/rijuma) - Recipes that read a server's 1Password vault now ask for the sign-in
+  themselves when run from a terminal without a session, instead of stopping
+  with a hint. `just server-edit` asks once for its check, push and deploy.
+
+- [`b228717`](https://github.com/rijuma/hubbify/commit/b22871703cc2cf51a3d19959b06eb8dce1aa08cd) by [@rijuma](https://github.com/rijuma) - The proxy is built with the current `caddy:2.11.9-builder` image (Go 1.27.5),
+  and the socket proxy moves from `v0.5.0` to `tecnativa/docker-socket-proxy:3.4`
+  (HAProxy 3.4.9), since upstream no longer publishes version tags. Both stay
+  pinned by digest. Run `just upgrade <name>` or `just remote-up <name>` to roll
+  them out to a server.
+
+- [`db3194b`](https://github.com/rijuma/hubbify/commit/db3194b2c160254848ff06177a29940139ea0d31) by [@rijuma](https://github.com/rijuma) - A recipe now stops when the 1Password sign-in it asked for fails, for example
+  on a mistyped password, instead of asking again at its next step.
+
+- [`5eede3f`](https://github.com/rijuma/hubbify/commit/5eede3feadaf95aee5230f6192ce0db8ff09b7a9) by [@rijuma](https://github.com/rijuma) - `just upgrade` asks for the 1Password sign-in once for its check, deploy and
+  firewall, instead of once for each.
+
+- [`a54e26d`](https://github.com/rijuma/hubbify/commit/a54e26d4ce9ea21ee10e3aedfb722d02636a71b6) by [@rijuma](https://github.com/rijuma) - A failed 1Password call no longer reads as a missing document: after a network
+  hiccup, `just server-pull` could delete the local Caddyfile and
+  `just server-push` could create a second document with the same title. The
+  recipes now stop instead, and also stop when two documents in the vault share
+  a title. `just server-push` refuses an empty `server.env` instead of deleting
+  its shared copy. Folders with a `source` file now need `jq` next to `op`.
+
 ## 0.1.0
 
 ### Minor Changes
