@@ -23,6 +23,7 @@ cat >"$work/bin/op" <<'SH'
 set -euo pipefail
 if [ "$1" = signin ]; then
   echo signin >>"$OP_STUB_SIGNIN_LOG"
+  [ "${OP_STUB_SIGNIN_FAILS:-0}" != 1 ] || { echo "[ERROR] sign-in refused" >&2; exit 1; }
   echo "export OP_STUB_SIGNED_IN=1"
   exit 0
 fi
@@ -189,7 +190,11 @@ check "before any ssh call" test ! -e "$SSH_STUB_LOG"
 check "upgrade signs in on a terminal" on_a_terminal "cd '$work/ana' && just upgrade myvps"
 check "and only once for its check, deploy and firewall" test "$(wc -l <"$OP_STUB_SIGNIN_LOG")" = 1
 check "and the proxy is redeployed" grep -q "compose --env-file servers/myvps/server.env" "$DOCKER_STUB_LOG"
-rm "$DOCKER_STUB_LOG"
+rm "$DOCKER_STUB_LOG" "$OP_STUB_SIGNIN_LOG" "$SSH_STUB_LOG"
+refuses "upgrade stops when the sign-in fails" on_a_terminal "cd '$work/ana' && OP_STUB_SIGNIN_FAILS=1 just upgrade myvps"
+said "and says so" "1Password sign-in failed"
+check "after asking once" test "$(wc -l <"$OP_STUB_SIGNIN_LOG")" = 1
+check "and before any ssh call" test ! -e "$SSH_STUB_LOG"
 export OP_STUB_SIGNED_IN=1
 check "pull keeps the other checkout current" ben server-pull myvps
 
