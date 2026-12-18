@@ -24,6 +24,11 @@ SH
 cat >"$work/bin/sudo" <<'SH'
 #!/usr/bin/env bash
 echo "sudo $*" >>"$CALL_LOG"
+# Switch: SUDO_STUB_PASSWORD=1 stands for a sudo that would ask for a password.
+if [ "$1" = -n ]; then
+  [ "${SUDO_STUB_PASSWORD:-0}" != 1 ] || { echo "sudo: a password is required" >&2; exit 1; }
+  shift
+fi
 exec "$@"
 SH
 # Switch: UFW_STUB_INACTIVE=1 reports ufw as inactive.
@@ -125,6 +130,12 @@ said "and the value is named" "ALLOW_INTERFACES must be empty or a comma-separat
 check "and the server is not reached" test ! -s "$CALL_LOG"
 
 printf 'CLOUDFLARE_ONLY=true\nALLOW_INTERFACES=tailscale0,wg0\n' >"$env_file"
+export SUDO_STUB_PASSWORD=1
+refuses "a server whose sudo asks for a password is refused" firewall
+said "and the requirement is named" "needs passwordless sudo"
+check "and no rules file changes" rules_unchanged
+unset SUDO_STUB_PASSWORD
+
 export CURL_STUB_BAD=1
 refuses "an unexpected Cloudflare list is refused" firewall
 said "and named" "Unexpected Cloudflare ips-v4 list"
@@ -181,8 +192,9 @@ check "after.rules keeps its rules and gains the v4 block" cmp "$work/ufw/after.
 check "after6.rules keeps its rules and gains the v6 block" cmp "$work/ufw/after6.rules" "$work/expected-after6.rules"
 check "iptables-restore --test validated the v4 block" cmp "$work/iptables-restore.input" "$work/expected-v4"
 check "ip6tables-restore --test validated the v6 block" cmp "$work/ip6tables-restore.input" "$work/expected-v6"
-check "both validations run before the first write" test "$(first_call 'ip6tables-restore --test')" -lt "$(first_call 'tee -a')"
+check "both validations run before the first write" test "$(first_call 'ip6tables-restore --test')" -lt "$(first_call 'sudo cp ')"
 check "and ufw is reloaded" called "ufw reload"
+check "the Cloudflare fetch has a time limit" called "curl .*--max-time"
 
 check "a second run succeeds" firewall
 check "and leaves after.rules as it was" cmp "$work/ufw/after.rules" "$work/expected-after.rules"
@@ -195,6 +207,14 @@ refuses "a rules file with an unterminated block is refused" firewall
 said "and the file is named" "after.rules has an unterminated or repeated hubbify block"
 check "and the file is left as it was" cmp "$work/ufw/after.rules" "$work/unterminated.rules"
 cp "$work/applied.rules" "$work/ufw/after.rules"
+
+printf 'CLOUDFLARE_ONLY=true\nALLOW_INTERFACES=tailscale0\n' >"$env_file"
+cp "$work/ufw/after6.rules" "$work/applied6.rules"
+printf '# BEGIN hubbify\n' >>"$work/ufw/after6.rules"
+refuses "an unterminated block in after6.rules is refused" firewall
+check "and after.rules is not written either" cmp "$work/ufw/after.rules" "$work/applied.rules"
+refuses "and ufw is not reloaded" called "ufw reload"
+cp "$work/applied6.rules" "$work/ufw/after6.rules"
 
 printf 'ACME_EMAIL=ops@example.com\n' >"$env_file"
 check "clearing CLOUDFLARE_ONLY lifts the rules" firewall

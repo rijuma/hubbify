@@ -33,6 +33,10 @@ check_block='begins=$(sudo grep -c "^# BEGIN hubbify$" $f || true)
         echo "$f has an unterminated or repeated hubbify block; fix it by hand" >&2; exit 1
     fi'
 
+# Every remote step runs sudo with no terminal to ask for a password on.
+ssh "$server" "sudo -n true" ||
+  fail "Cannot run sudo without a password on $server (or cannot reach it over ssh); the firewall recipe needs passwordless sudo"
+
 # ufw reload leaves an undeclared chain alone, so the live DOCKER-USER rules are
 # flushed too (while opted in, every reload already resets that chain to the block).
 if [ "$cloudflare_only" != "true" ]; then
@@ -51,7 +55,7 @@ fi
 
 fetch_ranges() {
   local ranges
-  ranges=$(curl -fsS "https://www.cloudflare.com/$1")
+  ranges=$(curl -fsS --max-time 30 "https://www.cloudflare.com/$1")
   if [ -z "$ranges" ] || grep -qvE '^[0-9a-f.:]+/[0-9]+$' <<<"$ranges"; then
     echo "Unexpected Cloudflare $1 list" >&2
     return 1
@@ -81,10 +85,24 @@ rules_block() {
   echo '# END hubbify'
 }
 
-write_block() {
-  ssh "$server" "f=$1; $check_block
-        sudo sed -i '$strip_block' $1 && sudo tee -a $1 >/dev/null" <<<"$2"
-}
+# One ssh call for both files and the reload, so a dropped connection between two calls
+# cannot leave one file new and the other old. Both new files are staged first (stdin
+# carries the v4 block, then the v6 one), so a rules file that fails its check changes neither.
+# shellcheck disable=SC2016
+apply_blocks='set -e
+    staged=$(mktemp -d)
+    trap "rm -rf $staged" EXIT
+    cat >$staged/blocks
+    for f in /etc/ufw/after.rules /etc/ufw/after6.rules; do
+        '"$check_block"'
+    done
+    sudo sed "'"$strip_block"'" /etc/ufw/after.rules >$staged/after.rules
+    sed -n "1,/^# END hubbify\$/p" $staged/blocks >>$staged/after.rules
+    sudo sed "'"$strip_block"'" /etc/ufw/after6.rules >$staged/after6.rules
+    sed "1,/^# END hubbify\$/d" $staged/blocks >>$staged/after6.rules
+    sudo cp $staged/after.rules /etc/ufw/after.rules
+    sudo cp $staged/after6.rules /etc/ufw/after6.rules
+    sudo ufw reload'
 
 ipv4_ranges=$(fetch_ranges ips-v4)
 ipv6_ranges=$(fetch_ranges ips-v6)
@@ -118,6 +136,4 @@ ssh "$server" "sudo iptables-restore --test" <<<"$ipv4_block" ||
   fail "iptables-restore on $server rejected the hubbify block; no rules file was changed"
 ssh "$server" "sudo ip6tables-restore --test" <<<"$ipv6_block" ||
   fail "ip6tables-restore on $server rejected the hubbify block; no rules file was changed"
-write_block /etc/ufw/after.rules "$ipv4_block"
-write_block /etc/ufw/after6.rules "$ipv6_block"
-ssh "$server" "sudo ufw reload"
+ssh "$server" "$apply_blocks" <<<"$ipv4_block"$'\n'"$ipv6_block"

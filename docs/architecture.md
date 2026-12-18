@@ -333,7 +333,7 @@ sequenceDiagram
     P->>P: write envs/env/.env from the ENV_FILE secret
     P->>D: is a container stamped with the env's SERVER_NAME running?
     D-->>P: yes, else the deploy aborts
-    P->>D: compose up -d --build (base + env overlay)
+    P->>D: compose up -d --build --wait (base + env overlay)
     D-->>C: container started with caddy labels
     C->>C: regenerate config, get certificate via DNS-01
 ```
@@ -355,7 +355,12 @@ the IPv4 and IPv6 blocks with `iptables-restore --test` and
 `ip6tables-restore --test`; if either is rejected it stops with no rules file
 changed and no reload. It then writes a `# BEGIN hubbify` … `# END hubbify`
 block into `/etc/ufw/after.rules` and `/etc/ufw/after6.rules` (replacing the
-previous one) and reloads ufw. When off, it removes that block, flushes the
+previous one) and reloads ufw, all in one SSH call that stages both new files
+before replacing either, so a dropped connection or a rules file that fails
+its check does not leave one file new and the other old. The Cloudflare fetch
+gives up after 30 seconds. Every remote step runs `sudo` with no terminal to
+ask for a password on, so the recipe checks for passwordless sudo first and
+stops with that reason when the server would ask. When off, it removes that block, flushes the
 live `DOCKER-USER` chain (a ufw reload alone would leave the rules until
 reboot) and reloads ufw, doing nothing if there was no block, so opting out is
 clearing the flag and rerunning. It touches no other rule, so SSH stays as
