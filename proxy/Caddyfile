@@ -6,3 +6,7 @@
 # snippets, odd sites). Keep it empty unless something truly needs it: site
 # extras for this machine go in servers/local/caddy/Caddyfile (gitignored),
 # which is appended to this file at build time.
+
+# Does nothing here, so that a project may carry the label in its base compose.
+(tailnet_only) {
+}

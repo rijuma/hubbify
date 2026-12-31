@@ -36,7 +36,7 @@ this contract out of the box.
    real domain were the default, a local run would attempt real ACME
    challenges.
 
-3. **Three flat extras, and no other `caddy.*` labels.** An environment
+3. **Four flat extras, and no other `caddy.*` labels.** An environment
    that needs a guard at the proxy may add these, in the overlay of the env
    they apply to (or in the base when every env needs them):
 
@@ -46,6 +46,7 @@ this contract out of the box.
      caddy.basic_auth.<user>: ${STAGING_AUTH_HASH:?}
      caddy.header.X-Robots-Tag: noindex
      caddy.respond: /private-path 404
+     caddy.import: tailnet_only
    ```
 
    - `caddy.basic_auth.<user>` — the value is a `caddy hash-password` hash.
@@ -53,6 +54,11 @@ this contract out of the box.
      interpolation, as above. Written inline, every `$` of the hash is `$$`.
    - `caddy.header.<Name>` — one response header per label.
    - `caddy.respond` — a path matcher and a status, to refuse one path.
+   - `caddy.import: tailnet_only` — only devices in the server's Tailscale
+     network reach the site; anyone else's connection is dropped. A site
+     without it is served as usual. See
+     [Tailnet-only sites](#tailnet-only-sites). `tailnet_only` is the only
+     snippet a project may import.
 
    They travel with the project's deploy, so the proxy needs no rebuild.
    Anything else (redirects, several matchers, nested blocks) goes into the
@@ -95,6 +101,25 @@ this contract out of the box.
            aliases:
              - myapp-api
    ```
+
+## Tailnet-only sites
+
+For a staging site or an internal tool. The site opts in; the others on the
+server do not change.
+
+1. The server is in the tailnet and lets it in: `ALLOW_INTERFACES=tailscale0`
+   in its `server.env`, applied with `just firewall <name>` (needed when it
+   has `CLOUDFLARE_ONLY=true`).
+2. The env's overlay adds `caddy.import: tailnet_only`.
+3. The domain's DNS records are **DNS only** and point to the server's
+   Tailscale address (`tailscale ip -4` on it). The certificate is a normal
+   one, because DNS-01 needs no public access.
+
+The proxy enforces the label by the address that opened the connection, so a
+record left pointing at Cloudflare or at the public address gives an error,
+never access. Webhooks from outside services cannot arrive. Locally the label
+does nothing. The proxy must be running a hubbify version that has the
+snippet before the project deploys.
 
 ## Trust model
 

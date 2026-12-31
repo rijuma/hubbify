@@ -18,10 +18,11 @@ disposability, CI parity) are in `docs/architecture.md` → Deploys.
 
 ## Hard rules
 
-- **Two routing labels per project, plus three flat extras.** Routing is
+- **Two routing labels per project, plus four flat extras.** Routing is
   declared only as `caddy: <domain>` +
   `caddy.reverse_proxy: '{{upstreams <port>}}'`. A project may add
-  `caddy.basic_auth.<user>`, `caddy.header.<Name>` and `caddy.respond` to
+  `caddy.basic_auth.<user>`, `caddy.header.<Name>`, `caddy.respond` and
+  `caddy.import: tailnet_only` to
   guard an environment (see `docs/project-contract.md`), and nothing else.
   Anything fancier goes in the hosting server's
   `servers/<name>/caddy/Caddyfile` (`servers/local/caddy/Caddyfile` for the

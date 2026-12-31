@@ -59,8 +59,8 @@ Caddy custom-built (see `proxy/Dockerfile`) with three modules:
   module, as a `trusted_proxies` source (remote only).
 
 Projects declare their routing with exactly two labels (see
-[project-contract.md](project-contract.md)), plus up to three flat extras to
-guard an environment (`caddy.basic_auth.<user>`, `caddy.header.<Name>`,
+[project-contract.md](project-contract.md)), plus up to four flat extras to
+guard an environment (`caddy.import: tailnet_only`, `caddy.basic_auth.<user>`, `caddy.header.<Name>`,
 `caddy.respond`); nothing else is allowed in labels. Anything more complex
 goes into the base Caddyfile that caddy-docker-proxy merges with the
 generated config:
@@ -376,7 +376,9 @@ for sites that are served only inside a tailnet through DNS-only records. The
 block returns everything arriving on those interfaces before the Cloudflare
 rules. It matches the interface, not a source address, so traffic from the
 public interface cannot pass by forging an address. It has no effect while
-`CLOUDFLARE_ONLY` is off, since nothing is dropped then.
+`CLOUDFLARE_ONLY` is off, since nothing is dropped then. It only lets that
+traffic in: what keeps a site private is its `caddy.import: tailnet_only` label
+([Tailnet-only sites](project-contract.md#tailnet-only-sites)).
 
 ufw must be active before `just firewall` runs on a `CLOUDFLARE_ONLY` server.
 ufw's own allow/deny rules do not cover the proxy's 80/443: Docker DNATs

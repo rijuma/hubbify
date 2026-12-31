@@ -18,3 +18,10 @@
 		client_ip_headers CF-Connecting-IP
 	}
 }
+
+# A site with the label `caddy.import: tailnet_only` answers only to Tailscale
+# addresses. remote_ip is who opened the connection, which no header can change.
+(tailnet_only) {
+	@outside_tailnet not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	abort @outside_tailnet
+}
