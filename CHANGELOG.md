@@ -1,5 +1,13 @@
 # hubbify
 
+## 0.2.1
+
+### Patch Changes
+
+- [`04a7b3e`](https://github.com/rijuma/hubbify/commit/04a7b3ec5f726c6688949a77a032edfdf40c5830) by [@rijuma](https://github.com/rijuma) - The remote proxy no longer logs the query string, headers or address of the
+  requests that a project failed to answer: a query string can be a login token.
+  Run `just remote-up <server>` to apply it.
+
 ## 0.2.0
 
 ### Minor Changes
