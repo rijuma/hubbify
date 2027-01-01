@@ -17,6 +17,17 @@
 		trusted_proxies cloudflare
 		client_ip_headers CF-Connecting-IP
 	}
+
+	# Caddy logs each request that a project did not answer. What follows the "?"
+	# can be a login token, and headers and addresses tell who the visitor is.
+	log {
+		format filter {
+			request>uri regexp "\?.*" "?[hidden]"
+			request>headers delete
+			request>remote_ip delete
+			request>client_ip delete
+		}
+	}
 }
 
 # A site with the label `caddy.import: tailnet_only` answers only to Tailscale

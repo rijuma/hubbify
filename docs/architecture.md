@@ -135,6 +135,12 @@ bind 80/443) and runs with `no-new-privileges`. The pinned
   `{client_ip}` and access logs show the visitor for requests that arrive
   from Cloudflare's ranges; requests from any other peer keep the peer's
   address. This holds on every remote server.
+- **The remote proxy's log does not say who visits.** Caddy logs the requests
+  that a project fails to answer. `proxy/Caddyfile.remote` hides what follows
+  the `?`, which can be a login token, and leaves out the headers and the
+  addresses. The host, path, status and error remain. A site that needs more
+  can set its own `log` with its own `format` in
+  `servers/<name>/caddy/Caddyfile`.
 - **Cloudflare-only origin (opt-in).** On servers with `CLOUDFLARE_ONLY=true`,
   `just firewall` drops inbound 80/443 (TCP, and UDP 443 for HTTP/3) from
   anything outside Cloudflare's ranges, and every other published port from
